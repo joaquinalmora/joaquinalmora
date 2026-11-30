@@ -1,5 +1,3 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/banner-dark.svg"><img alt="Joaquin Almora" src="extras/assets/banner-light.svg" width="840"></picture></p>
-
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/denoise-dark.svg"><img alt="Joaquin Almora" src="extras/assets/denoise-light.svg" width="840"></picture></p>
 
 <p align="center">
