@@ -1,7 +1,5 @@
 <h1 align="center">Joaquin Almora</h1>
 
-<p align="center">Computer Science Honours at UBC Okanagan. I build tools people use at work and apps people use for fun.</p>
-
 <p align="center">
   <a href="https://joaquinalmora.pages.dev">joaquinalmora.pages.dev</a>
   &nbsp;·&nbsp;
