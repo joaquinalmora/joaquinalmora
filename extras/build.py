@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).parent
 OUT = HERE / "assets"
-FONT_WOFF2 = Path.home() / "code/ubc/portfolio/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2"
+FONT_WOFF2 = HERE / "geist-mono.woff2"
 BANNER_FONT = "/System/Library/Fonts/SFNSMono.ttf"
 
 # The portfolio's palette (src/styles/global.css, src/lib/project-visuals.mjs).
@@ -43,7 +43,7 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(label)}">'
         f"<style>{FONT_FACE}text{{font-family:{MONO}}}{style}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.noise{opacity:0!important}}"
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}g[class^=s]{opacity:0!important}text[class^=f]{opacity:1!important}}"
         f'</style><rect width="{width}" height="{height}" rx="8" fill="{theme["page"]}"/>{body}</svg>'
     )
 
@@ -59,38 +59,45 @@ NOISE_GLYPHS = "01{}[]<>/\\=+*#%&$@?;:~^|abcdefghijklmnopqrstuvwxyz"
 
 
 def build_denoise(theme_name: str, theme: dict) -> None:
+    """Loops like the portfolio plates: noise settles into the name, holds,
+    then breaks back into noise. Each position cycles through a few random
+    glyphs while it is noisy."""
     rng = random.Random(7)
     name = "Joaquin Almora"
     size, width, height = 60, 840, 150
-    step = 0.07
+    cycle, flicker, glyphs = 12.0, 0.09, 8
     x0 = width / 2 - len(name) * size * ADVANCE / 2
-    style = (
-        ".noise{opacity:0;animation:flash %.2fs steps(1)}" % step
-        + "@keyframes flash{0%,100%{opacity:1}}"
-        + ".final{opacity:0;animation:settle .25s ease-out forwards}"
-        + "@keyframes settle{from{opacity:0}to{opacity:1}}"
-    )
+    pct = lambda t: f"{100 * t / cycle:.2f}%"
+    style = [
+        # One glyph of a position's eight shows at a time, round robin.
+        f".n{{opacity:0;animation:flick {glyphs * flicker:.2f}s steps(1) infinite}}"
+        f"@keyframes flick{{0%{{opacity:1}}{100 / glyphs:.2f}%,100%{{opacity:0}}}}"
+    ]
     parts = []
     for i, char in enumerate(name):
         if char == " ":
             continue
         x = x0 + (i + 0.5) * size * ADVANCE
         # Settling runs roughly left to right, with jitter, like a sampler
-        # committing tokens out of order.
-        settle = 0.5 + i * 0.12 + rng.uniform(0, 1.4)
-        for k in range(int(settle / step)):
-            glyph = html.escape(rng.choice(NOISE_GLYPHS))
-            color = theme["amber"] if rng.random() < 0.08 else theme["gray"]
-            fade = 0.35 + 0.65 * k * step / settle
-            parts.append(
-                f'<text class="noise" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" '
-                f'fill="{color}" fill-opacity="{fade:.2f}" style="animation-delay:{k * step:.2f}s">{glyph}</text>'
-            )
-        parts.append(
-            f'<text class="final" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" font-weight="600" '
-            f'fill="{theme["ink"]}" style="animation-delay:{settle:.2f}s">{char}</text>'
+        # committing tokens out of order; breaking up is quicker and looser.
+        settle = 0.8 + i * 0.18 + rng.uniform(0, 1.2)
+        unsettle = 9.6 + rng.uniform(0, 1.4)
+        style.append(
+            f"@keyframes s{i}{{0%,{pct(settle)}{{opacity:1}}{pct(settle + .01)},{pct(unsettle)}{{opacity:0}}{pct(unsettle + .01)},100%{{opacity:1}}}}"
+            f"@keyframes f{i}{{0%,{pct(settle)}{{opacity:0}}{pct(settle + .01)},{pct(unsettle)}{{opacity:1}}{pct(unsettle + .01)},100%{{opacity:0}}}}"
+            f".s{i}{{animation:s{i} {cycle}s linear infinite}}.f{i}{{opacity:0;animation:f{i} {cycle}s linear infinite}}"
         )
-    write(f"denoise-{theme_name}.svg", svg(width, height, theme, style, "".join(parts), name))
+        noise = []
+        offset = rng.random()
+        for k in range(glyphs):
+            glyph = html.escape(rng.choice(NOISE_GLYPHS))
+            color = theme["amber"] if rng.random() < 0.15 else theme["gray"]
+            noise.append(f'<text class="n" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" '
+                         f'fill="{color}" style="animation-delay:{-k * flicker - offset:.2f}s">{glyph}</text>')
+        parts.append(f'<g class="s{i}">{"".join(noise)}</g>')
+        parts.append(f'<text class="f{i}" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" '
+                     f'font-weight="600" fill="{theme["ink"]}">{char}</text>')
+    write(f"denoise-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(parts), name))
 
 
 # 2 and 6. Daily Wordoku --------------------------------------------------------
@@ -300,25 +307,42 @@ def hex_rgb(color: str) -> tuple[int, int, int]:
 
 
 def build_banner(theme_name: str, theme: dict) -> None:
-    w, h, px = 300, 60, 4
+    """Dithered banner that forms like the portfolio's plates: scattered noise
+    clears while the name builds pixel by pixel, and amber light drifts behind."""
+    w, h, px = 210, 40, 4
     rng = random.Random(11)
-    shade = smooth_noise(w, h, 14, rng)
-    light = smooth_noise(w, h, 22, rng)
+    light = smooth_noise(w * 2, h, 18, rng)
     mask = Image.new("L", (w, h))
-    ImageDraw.Draw(mask).text((w // 2, h // 2), "joaquin almora", font=ImageFont.truetype(BANNER_FONT, 26), anchor="mm", fill=255)
+    ImageDraw.Draw(mask).text((w // 2, h // 2), "joaquin almora", font=ImageFont.truetype(BANNER_FONT, 20), anchor="mm", fill=255)
     text = list(mask.get_flattened_data())
-    img = Image.new("RGB", (w, h), hex_rgb(theme["page"]))
-    ink, accent = hex_rgb(theme["ink"]), hex_rgb(theme["amber"])
+
+    def cell(x: int, y: int) -> str:
+        return f"M{x * px} {y * px}h{px}v{px}h-{px}z"
+
+    batches = 10
+    forming = [[] for _ in range(batches)]
+    clearing = [[] for _ in range(batches)]
     for y in range(h):
         for x in range(w):
-            t = (BAYER[y % 4][x % 4] + 0.5) / 16
             if text[y * w + x] > 110:
-                img.putpixel((x, y), ink)
-            elif max(0.0, light[y][x] - 0.68) * 1.3 > t:
-                img.putpixel((x, y), accent)
-            elif max(0.0, shade[y][x] - 0.5) * 0.5 > t:
-                img.putpixel((x, y), ink)
-    img.resize((w * px, h * px), Image.Resampling.NEAREST).save(OUT / f"banner-{theme_name}.png", optimize=True)
+                forming[rng.randrange(batches)].append(cell(x, y))
+            elif rng.random() < 0.22:
+                clearing[rng.randrange(batches)].append(cell(x, y))
+    # The drifting light is twice as wide as the banner and slides half its width.
+    glow = [cell(x, y) for y in range(h) for x in range(w * 2)
+            if max(0.0, light[y][x] - 0.6) * 1.4 > (BAYER[y % 4][x % 4] + 0.5) / 16]
+    W, H = w * px, h * px
+    style = (
+        ".f{opacity:0;animation:in .35s steps(2) forwards}@keyframes in{to{opacity:1}}"
+        ".c{animation:out .35s steps(2) forwards}@keyframes out{to{opacity:0}}"
+        f".g{{animation:drift 24s linear infinite alternate}}@keyframes drift{{to{{transform:translateX(-{W}px)}}}}"
+    )
+    body = [f'<path class="g" fill="{theme["amber"]}" fill-opacity=".55" d="{"".join(glow)}"/>']
+    for k in range(batches):
+        delay = 0.3 + k * 0.17
+        body.append(f'<path class="c" style="animation-delay:{delay:.2f}s" fill="{theme["gray"]}" fill-opacity=".7" d="{"".join(clearing[k])}"/>')
+        body.append(f'<path class="f" style="animation-delay:{delay + 0.08:.2f}s" fill="{theme["ink"]}" d="{"".join(forming[k])}"/>')
+    write(f"banner-{theme_name}.svg", svg(W, H, theme, style, "".join(body), "Joaquin Almora"))
 
 
 def main() -> None:
