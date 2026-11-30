@@ -22,10 +22,12 @@ FONT_WOFF2 = HERE / "geist-mono.woff2"
 THEMES = {
     "light": {"page": "#ffffff", "ink": "#1f2328", "gray": "#59636e", "line": "#d1d9e0",
               "blue": "#0969da", "amber": "#9a6b12", "green": "#1a7f37",
-              "wash": "#f9f2da", "select": "#e8edf7", "focus": "#33598f"},
+              "wash": "#f9f2da", "select": "#e8edf7", "focus": "#33598f",
+              "accent": "#33599e", "card": "#ffffff", "button2": "#f6f5f3"},
     "dark": {"page": "#0d1117", "ink": "#f0f6fc", "gray": "#9198a1", "line": "#3d444d",
              "blue": "#4493f8", "amber": "#e3b341", "green": "#3fb950",
-             "wash": "#332f1c", "select": "#1b2638", "focus": "#6d8fc9"},
+             "wash": "#332f1c", "select": "#1b2638", "focus": "#6d8fc9",
+             "accent": "#6d8fc9", "card": "#161b22", "button2": "#21262d"},
 }
 
 FONT_FACE = (
@@ -42,7 +44,7 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(label)}">'
         f"<style>{FONT_FACE}text{{font-family:{MONO}}}{style}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.cur{opacity:0!important}.a{transform:none!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.cur,[style*=scrim],[style*=label],[style*=word],[style*=meaning],[style*=prompt],[style*=dim],[style*=card]{opacity:0!important}.a{transform:none!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
         f'</style><rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="8" fill="{theme["page"]}" stroke="{theme["line"]}"/>{body}</svg>'
     )
 
@@ -230,38 +232,58 @@ def solve_order(p: dict, rng: random.Random) -> list[int]:
 
 
 def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
-    """Plays like the app: a selected cell moves through the blanks and fills
-    them, then the hidden word climbs its diagonal one cell at a time
-    (WordRevealTiming.swift: 0.22s delay, 0.10s stagger, 0.38s lift), and the
-    word's meaning appears under the board. It holds, clears and loops."""
+    """Plays like the app (GridView.swift, WordRevealTiming.swift,
+    GameHeaderViews.swift, GameControlsOverlays.swift): a selected cell fills
+    the blanks, the hidden word climbs its diagonal one cell at a time, the
+    word and its meaning fade up over the board, then the completion card
+    appears. It holds, clears and loops."""
     cell, ox, oy = 36, 37, 22
-    width, height = 398, 430
-    cycle, start, step = 15.0, 0.8, 0.11
+    width, height = 398, 368
+    start, step = 0.8, 0.11
     order = solve_order(p, random.Random(1))
     done = start + len(order) * step
-    reveal = done + 0.22
-    stagger, lift = 0.10, 0.38
-    meaning_at = reveal + 8 * stagger + 0.44 + 0.7
-    clear = cycle - 0.9
+    reveal = done + 0.22                       # initialRevealDelay
+    stagger, lift = 0.10, 0.38                 # cellStagger, activeLiftDuration
+    intro = reveal + 8 * stagger + 0.44 + 0.7  # last cell + springResponse + definition delay
+    intro_out = intro + 3.6
+    popup = intro_out + 0.3
+    popup_out = popup + 4.2
+    cycle = popup_out + 1.2
+    clear = popup_out
     pct = lambda t: f"{100 * t / cycle:.2f}%"
     ink, gray, line = theme["ink"], theme["gray"], theme["line"]
     cx = lambda i: ox + i % 9 * cell
     cy = lambda i: oy + i // 9 * cell
+    sans = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Helvetica,Arial,sans-serif"
+    serif = "ui-serif,'New York',Georgia,'Times New Roman',serif"
+
+    def fade(name: str, t_in: float, t_out: float, rise: float = 0, dur: float = 0.4) -> str:
+        """Fade (and rise) in at t_in, fade out at t_out."""
+        a = f"translateY({rise}px)" if rise else "none"
+        return (f"@keyframes {name}{{0%,{pct(t_in)}{{opacity:0;transform:{a}}}"
+                f"{pct(t_in + dur)},{pct(t_out)}{{opacity:1;transform:none}}"
+                f"{pct(t_out + .35)},100%{{opacity:0;transform:none}}}}")
 
     def letter(i: int, attrs: str) -> str:
         return (f'<text x="{cx(i) + cell / 2}" y="{cy(i) + cell / 2 + 6.5}" text-anchor="middle" '
                 f'font-size="18" {attrs}>{p["word"][p["solution"][i]]}</text>')
 
-    sans = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Helvetica,Arial,sans-serif"
     style = [
-        f".b text{{font-family:{sans}}}",
-        f".a{{animation:{cycle}s ease-out infinite;transform-box:fill-box;transform-origin:center}}",
+        f".b text{{font-family:{sans}}}.b .serif{{font-family:{serif}}}",
+        f".a{{animation:{cycle:.2f}s ease-out infinite;transform-box:fill-box;transform-origin:center}}",
         "line,rect.grid{shape-rendering:crispEdges}",
-        f"@keyframes meaning{{0%,{pct(meaning_at)}{{opacity:0}}{pct(meaning_at + .35)},{pct(clear)}{{opacity:1}}{pct(clear + .4)},100%{{opacity:0}}}}",
         f"@keyframes cursor{{0%,{pct(start - .01)}{{opacity:0;transform:translate({cx(order[0])}px,{cy(order[0])}px)}}"
         + "".join(f"{pct(start + k * step)}{{opacity:1;transform:translate({cx(i)}px,{cy(i)}px)}}" for k, i in enumerate(order))
         + f"{pct(done)},100%{{opacity:0}}}}",
-        f".cur{{animation:cursor {cycle}s steps(1) infinite}}",
+        f".cur{{animation:cursor {cycle:.2f}s steps(1) infinite}}",
+        fade("scrim", intro, intro_out),
+        fade("label", intro + .15, intro_out),
+        fade("word", intro + .15, intro_out, rise=10, dur=.5),
+        fade("meaning", intro + .75, intro_out, rise=12, dur=.5),
+        fade("prompt", intro + 1.5, intro_out),
+        fade("dim", popup, popup_out, dur=.3),
+        f"@keyframes card{{0%,{pct(popup)}{{opacity:0;transform:scale(.94)}}{pct(popup + .35)},{pct(popup_out)}{{opacity:1;transform:scale(1)}}"
+        f"{pct(popup_out + .35)},100%{{opacity:0;transform:scale(1)}}}}",
     ]
     body = ['<g class="b">',
             f'<rect class="cur" x="0" y="0" width="{cell}" height="{cell}" fill="{theme["select"]}" stroke="{theme["focus"]}" stroke-width="2.4"/>']
@@ -272,7 +294,6 @@ def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
         t = start + k * step
         style.append(f"@keyframes f{k}{{0%,{pct(t)}{{opacity:0}}{pct(t + .12)},{pct(clear)}{{opacity:1}}{pct(clear + .4)},100%{{opacity:0}}}}")
         body.append(letter(i, f'class="a" style="animation-name:f{k}" fill="{ink}" fill-opacity=".78"'))
-    # Thin lines first, then box lines and the border on top.
     grid = []
     for k in range(1, 9):
         if k % 3:
@@ -290,15 +311,38 @@ def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
             f"@keyframes w{n}{{0%,{pct(t)}{{opacity:0;transform:none}}"
             f"{pct(t + .12)}{{opacity:1;transform:translateY(-3px) scale(1.035)}}"
             f"{pct(t + lift)}{{opacity:1;transform:translateY(-3px) scale(1.035)}}"
-            f"{pct(t + .44 + .2)},{pct(clear)}{{opacity:1;transform:none}}"
+            f"{pct(t + .64)},{pct(clear)}{{opacity:1;transform:none}}"
             f"{pct(clear + .4)},100%{{opacity:0;transform:none}}}}")
         body.append(f'<g class="a" style="animation-name:w{n}">'
                     f'<rect x="{cx(i) + 1}" y="{cy(i) + 1}" width="{cell - 2}" height="{cell - 2}" fill="{theme["wash"]}"/>'
                     + letter(i, f'font-weight="600" fill="{ink}"') + '</g>')
-    body.append(f'<g class="a" style="animation-name:meaning">'
-                f'<text x="{width / 2}" y="{oy + 9 * cell + 32}" text-anchor="middle" font-size="16" font-weight="700" '
-                f'letter-spacing=".18em" fill="{ink}">{p["word"]}</text>'
-                f'<text x="{width / 2}" y="{oy + 9 * cell + 54}" text-anchor="middle" font-size="13" fill="{gray}">{p["meaning"]}</text></g>')
+
+    # Word intro (WordIntroOverlay): label, word, meaning, prompt over the board.
+    mid = width / 2
+    body.append(f'<rect class="a" style="animation-name:scrim" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="8" fill="{theme["page"]}" fill-opacity=".96"/>')
+    body.append(f'<text class="a" style="animation-name:label" x="{mid}" y="118" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="1.3" fill="{gray}">YOUR HIDDEN WORD</text>')
+    body.append(f'<text class="a serif" style="animation-name:word" x="{mid + 3.5}" y="172" text-anchor="middle" font-size="36" font-weight="600" letter-spacing="7" fill="{ink}">{p["word"]}</text>')
+    body.append(f'<text class="a" style="animation-name:meaning" x="{mid}" y="214" text-anchor="middle" font-size="17" fill="{gray}">{p["meaning"]}</text>')
+    body.append(f'<text class="a" style="animation-name:prompt" x="{mid}" y="262" text-anchor="middle" font-size="12" fill="{gray}" fill-opacity=".9">Tap anywhere to continue</text>')
+
+    # Completion card (CompletionPopupOverlay) over a dimmed board.
+    cw, ch = 300, 286
+    kx, ky = (width - cw) / 2, (height - ch) / 2
+    body.append(f'<rect class="a" style="animation-name:dim" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="8" fill="#000" fill-opacity=".18"/>')
+    card = [
+        f'<rect x="{kx}" y="{ky + 6}" width="{cw}" height="{ch}" rx="22" fill="#000" fill-opacity=".10"/>',
+        f'<rect x="{kx}" y="{ky}" width="{cw}" height="{ch}" rx="22" fill="{theme["card"]}" stroke="{line}"/>',
+        f'<circle cx="{mid}" cy="{ky + 44}" r="22" fill="{theme["accent"]}"/>',
+        f'<path d="M{mid - 9} {ky + 44} l6 6 l12 -13" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
+        f'<text x="{mid}" y="{ky + 96}" text-anchor="middle" font-size="20" font-weight="600" fill="{ink}">Level 59 Complete!</text>',
+        f'<text x="{mid}" y="{ky + 118}" text-anchor="middle" font-size="13" fill="{gray}">You found the word</text>',
+        f'<text class="serif" x="{mid + 2}" y="{ky + 154}" text-anchor="middle" font-size="25" font-weight="600" letter-spacing="4" fill="{theme["accent"]}">{p["word"]}</text>',
+        f'<rect x="{kx + 24}" y="{ky + 180}" width="{cw - 48}" height="38" rx="11" fill="{theme["accent"]}"/>',
+        f'<text x="{mid}" y="{ky + 204}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">Next Level</text>',
+        f'<rect x="{kx + 24}" y="{ky + 228}" width="{cw - 48}" height="38" rx="11" fill="{theme["button2"]}" stroke="{line}"/>',
+        f'<text x="{mid}" y="{ky + 252}" text-anchor="middle" font-size="13" font-weight="600" fill="{ink}">Back to Levels</text>',
+    ]
+    body.append(f'<g class="a" style="animation-name:card">{"".join(card)}</g>')
     body.append("</g>")
     write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(body),
                                            f"A Wordoku solving itself to reveal {p['word']}: {p['meaning']}"))
