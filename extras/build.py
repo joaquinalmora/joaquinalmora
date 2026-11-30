@@ -108,10 +108,11 @@ def build_pixel_name(theme_name: str, theme: dict) -> None:
     write(f"pixel-name-{theme_name}.svg", svg(W, H, theme, "".join(style), "".join(body), name))
 
 
-# 2 and 6. Daily Wordoku --------------------------------------------------------
+# 2. Daily Wordoku --------------------------------------------------------
 
 WORDS = ["CAMPFIRES", "NIGHTMARE", "WORKPLACE", "COMPANIES", "BLUEPRINT",
-         "AUTHORIZE", "DOWNRIGHT", "LONGITUDE", "DUPLICATE"]
+         "AUTHORIZE", "DOWNRIGHT", "LONGITUDE", "DUPLICATE", "FARMHOUSE",
+         "EDUCATION", "MOTHERING", "COPYRIGHT", "STOCKPILE"]
 WORDS = [w for w in WORDS if len(set(w)) == 9 and len(w) == 9]
 
 
@@ -209,38 +210,19 @@ def board(p: dict, theme: dict, ox: int, oy: int, solved: bool) -> str:
     return "".join(out)
 
 
-def build_wordoku(theme_name: str, theme: dict, today: dict, yesterday: dict) -> None:
-    width, height = 760, 410
-    left, right = 46, 408
-    label = 'font-size="13" letter-spacing=".08em"'
-    body = (
-        f'<text x="{left}" y="40" {label} fill="{theme["ink"]}">TODAY · {today["date"]}</text>'
-        f'<text x="{right}" y="40" {label} fill="{theme["ink"]}">YESTERDAY, SOLVED</text>'
-        + board(today, theme, left, 56, solved=False)
-        + board(yesterday, theme, right, 56, solved=True)
-        + f'<text x="{left}" y="392" font-size="12" fill="{theme["gray"]}">Every puzzle hides a nine-letter word in one row.</text>'
-        + f'<text x="{right}" y="392" font-size="12" fill="{theme["gray"]}">Hidden word: <tspan fill="{theme["amber"]}" font-weight="650">{yesterday["word"]}</tspan></text>'
-    )
-    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "", body, f"Today's Wordoku, and yesterday's solved: {yesterday['word']}"))
-
-
-def playable_table(p: dict, repo: str = "joaquinalmora/joaquinalmora") -> str:
-    from urllib.parse import quote
-    rows = ["<table>", "<tr><th></th>" + "".join(f"<th>{c}</th>" for c in range(1, 10)) + "</tr>"]
-    for r in range(9):
-        cells = [f"<th>{'ABCDEFGHI'[r]}</th>"]
-        for c in range(9):
-            v = p["puzzle"][r * 9 + c]
-            if v is not None:
-                cells.append(f"<td><b>{p['word'][v]}</b></td>")
-            else:
-                ref = f"{'ABCDEFGHI'[r]}{c + 1}"
-                title = quote(f"wordoku: {ref}=")
-                body = quote(f"Add one letter after the = in the title, then submit. Letters in play: {' '.join(sorted(p['word']))}")
-                cells.append(f'<td><a href="https://github.com/{repo}/issues/new?title={title}&body={body}" title="Play {ref}">·</a></td>')
-        rows.append("<tr>" + "".join(cells) + "</tr>")
-    rows.append("</table>")
-    return "\n".join(rows)
+def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
+    """Today's puzzle, and its answer as a separate image for the reveal."""
+    width, height, ox = 398, 410, 46
+    label = f'font-size="13" letter-spacing=".08em" fill="{theme["ink"]}"'
+    caption = f'font-size="12" fill="{theme["gray"]}"'
+    puzzle = (f'<text x="{ox}" y="40" {label}>TODAY\'S WORDOKU · {p["date"]}</text>'
+              + board(p, theme, ox, 56, solved=False)
+              + f'<text x="{ox}" y="392" {caption}>Find the nine-letter word hidden in one row.</text>')
+    answer = (f'<text x="{ox}" y="40" {label}>ANSWER · {p["date"]}</text>'
+              + board(p, theme, ox, 56, solved=True)
+              + f'<text x="{ox}" y="392" {caption}>Hidden word: <tspan fill="{theme["amber"]}" font-weight="650">{p["word"]}</tspan></text>')
+    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "", puzzle, f"Today's Wordoku, {p['date']}"))
+    write(f"wordoku-answer-{theme_name}.svg", svg(width, height, theme, "", answer, f"Answer: {p['word']}"))
 
 
 # 4. CommitGen card -------------------------------------------------------------
@@ -292,14 +274,12 @@ def build_log(theme_name: str, theme: dict, entries: list) -> None:
 def main() -> None:
     day = dt.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else dt.date.today()
     data = json.loads((HERE / "data.json").read_text())
-    today, yesterday = make_puzzle(day), make_puzzle(day - dt.timedelta(days=1))
+    today = make_puzzle(day)
     for name, theme in THEMES.items():
         build_pixel_name(name, theme)
-        build_wordoku(name, theme, today, yesterday)
+        build_wordoku(name, theme, today)
         build_commitgen(name, theme, data["commitgen"])
         build_log(name, theme, data["log"])
-    (OUT / "playable.html").write_text(playable_table(today))
-    (OUT / "puzzles.json").write_text(json.dumps({"today": today, "yesterday": yesterday}))
 
 
 if __name__ == "__main__":
