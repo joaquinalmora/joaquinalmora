@@ -43,7 +43,7 @@
   </tr>
 </table>
 
-<p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="A Wordoku puzzle" src="extras/assets/wordoku-light.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
+<p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="A Wordoku puzzle solving itself" src="extras/assets/wordoku-light.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
 
 
 Also: <a href="https://github.com/joaquinalmora/commitgen">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:

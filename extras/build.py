@@ -1,29 +1,29 @@
 """Build the profile README extras: animated name, daily Wordoku, commit card,
 and activity log, each in a light and a dark variant.
 
-Run: python3 extras/build.py [YYYY-MM-DD]
+Run: python3 extras/build.py
 """
 
 from __future__ import annotations
 
 import base64
-import datetime as dt
 import html
 import json
 import random
-import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
 OUT = HERE / "assets"
 FONT_WOFF2 = HERE / "geist-mono.woff2"
 
-# The portfolio's palette (src/styles/global.css, src/lib/project-visuals.mjs).
+# GitHub's light and dark page colors, so the cards read as part of the page.
 THEMES = {
-    "light": {"page": "#f0f0eb", "ink": "#242424", "gray": "#646464", "line": "#dcdcd6",
-              "blue": "#2458b8", "amber": "#9a6b12", "green": "#23734d"},
-    "dark": {"page": "#181818", "ink": "#ededed", "gray": "#a3a3a3", "line": "#373737",
-             "blue": "#8fb9ff", "amber": "#e8c267", "green": "#7acf9d"},
+    "light": {"page": "#ffffff", "ink": "#1f2328", "gray": "#59636e", "line": "#d1d9e0",
+              "blue": "#0969da", "amber": "#9a6b12", "green": "#1a7f37",
+              "wash": "#f9f2da", "select": "#e8edf7", "focus": "#33598f"},
+    "dark": {"page": "#0d1117", "ink": "#f0f6fc", "gray": "#9198a1", "line": "#3d444d",
+             "blue": "#4493f8", "amber": "#e3b341", "green": "#3fb950",
+             "wash": "#332f1c", "select": "#1b2638", "focus": "#6d8fc9"},
 }
 
 FONT_FACE = (
@@ -40,8 +40,8 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(label)}">'
         f"<style>{FONT_FACE}text{{font-family:{MONO}}}{style}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.cur,[style*=hint]{opacity:0!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
-        f'</style><rect width="{width}" height="{height}" rx="8" fill="{theme["page"]}"/>{body}</svg>'
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.cur{opacity:0!important}.a{transform:none!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
+        f'</style><rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="8" fill="{theme["page"]}" stroke="{theme["line"]}"/>{body}</svg>'
     )
 
 
@@ -108,12 +108,26 @@ def build_pixel_name(theme_name: str, theme: dict) -> None:
     write(f"pixel-name-{theme_name}.svg", svg(W, H, theme, "".join(style), "".join(body), name))
 
 
-# 2. Daily Wordoku --------------------------------------------------------
+# 2. Wordoku --------------------------------------------------------
 
-WORDS = ["CAMPFIRES", "NIGHTMARE", "WORKPLACE", "COMPANIES", "BLUEPRINT",
-         "AUTHORIZE", "DOWNRIGHT", "LONGITUDE", "DUPLICATE", "FARMHOUSE",
-         "EDUCATION", "MOTHERING", "COPYRIGHT", "STOCKPILE"]
-WORDS = [w for w in WORDS if len(set(w)) == 9 and len(w) == 9]
+# A real exported level from the Wordoku app (ios-app-20260613-en-easy-59-v0-discovery),
+# as used by the portfolio's playable demo. The word runs along the anti-diagonal.
+LEVEL = {
+    "word": "DISCOVERY",
+    "meaning": "The act of finding something new",  # WordMeaningProvider.swift
+    "solution": [
+        4, 8, 2, 7, 1, 5, 6, 3, 0,
+        0, 6, 3, 8, 2, 4, 7, 1, 5,
+        7, 5, 1, 0, 3, 6, 2, 4, 8,
+        6, 0, 4, 1, 7, 3, 8, 5, 2,
+        5, 3, 8, 6, 4, 2, 1, 0, 7,
+        1, 2, 7, 5, 8, 0, 4, 6, 3,
+        3, 1, 6, 2, 0, 8, 5, 7, 4,
+        2, 7, 0, 4, 5, 1, 3, 8, 6,
+        8, 4, 5, 3, 6, 7, 0, 2, 1,
+    ],
+    "word_cells": [r * 9 + 8 - r for r in range(9)],
+}
 
 
 def count_solutions(grid: list[int | None], limit: int = 2) -> int:
@@ -163,19 +177,11 @@ def count_solutions(grid: list[int | None], limit: int = 2) -> int:
     return found
 
 
-def make_puzzle(day: dt.date) -> dict:
-    rng = random.Random(day.isoformat())
-    word = WORDS[day.toordinal() % len(WORDS)]
-    bands = rng.sample(range(3), 3)
-    stacks = rng.sample(range(3), 3)
-    row_order = [b * 3 + r for b in bands for r in rng.sample(range(3), 3)]
-    col_order = [s * 3 + c for s in stacks for c in rng.sample(range(3), 3)]
-    base = [[(3 * (r % 3) + r // 3 + c) % 9 for c in range(9)] for r in range(9)]
-    grid = [[base[row_order[r]][col_order[c]] for c in range(9)] for r in range(9)]
-    # Relabel so one row spells the word in order: that row is the hidden word.
-    word_row = rng.randrange(9)
-    relabel = {grid[word_row][c]: c for c in range(9)}
-    solution = [relabel[grid[r][c]] for r in range(9) for c in range(9)]
+def make_puzzle() -> dict:
+    """The app level's solution with blanks cut down to 30 givens, keeping
+    exactly one solution."""
+    rng = random.Random(59)
+    solution = LEVEL["solution"]
     puzzle: list[int | None] = list(solution)
     for i in rng.sample(range(81), 81):
         if sum(v is not None for v in puzzle) <= 30:
@@ -184,7 +190,7 @@ def make_puzzle(day: dt.date) -> dict:
         puzzle[i] = None
         if count_solutions(list(puzzle)) != 1:
             puzzle[i] = keep
-    return {"date": day.isoformat(), "word": word, "word_row": word_row, "puzzle": puzzle, "solution": solution}
+    return {**LEVEL, "puzzle": puzzle}
 
 
 def solve_order(p: dict, rng: random.Random) -> list[int]:
@@ -212,58 +218,78 @@ def solve_order(p: dict, rng: random.Random) -> list[int]:
 
 
 def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
-    """The board solves itself: a cursor fills the blanks one by one, then the
-    hidden word lights up, holds, and the board clears and starts over."""
-    cell, ox, oy = 34, 46, 56
-    width, height = 398, 410
-    cycle, start, step = 13.0, 0.8, 0.12
-    order = solve_order(p, random.Random(p["date"]))
+    """Plays like the app: a selected cell moves through the blanks and fills
+    them, then the hidden word climbs its diagonal one cell at a time
+    (WordRevealTiming.swift: 0.22s delay, 0.10s stagger, 0.38s lift), and the
+    word's meaning appears under the board. It holds, clears and loops."""
+    cell, ox, oy = 36, 37, 22
+    width, height = 398, 430
+    cycle, start, step = 15.0, 0.8, 0.11
+    order = solve_order(p, random.Random(1))
     done = start + len(order) * step
-    reveal, clear = done + 0.4, cycle - 0.8
+    reveal = done + 0.22
+    stagger, lift = 0.10, 0.38
+    meaning_at = reveal + 8 * stagger + 0.44 + 0.7
+    clear = cycle - 0.9
     pct = lambda t: f"{100 * t / cycle:.2f}%"
-    ink, gray, amber, line = theme["ink"], theme["gray"], theme["amber"], theme["line"]
-    word_y = oy + p["word_row"] * cell
+    ink, gray, line = theme["ink"], theme["gray"], theme["line"]
+    cx = lambda i: ox + i % 9 * cell
+    cy = lambda i: oy + i // 9 * cell
 
+    def letter(i: int, attrs: str) -> str:
+        return (f'<text x="{cx(i) + cell / 2}" y="{cy(i) + cell / 2 + 6.5}" text-anchor="middle" '
+                f'font-size="18" {attrs}>{p["word"][p["solution"][i]]}</text>')
+
+    sans = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Helvetica,Arial,sans-serif"
     style = [
-        f".a{{animation:{cycle}s linear infinite}}",
-        f"@keyframes glow{{0%,{pct(reveal)}{{opacity:0}}{pct(reveal + .3)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}",
-        f"@keyframes hint{{0%,{pct(reveal)}{{opacity:1}}{pct(reveal + .01)},100%{{opacity:0}}}}",
-        f"@keyframes answer{{0%,{pct(reveal)}{{opacity:0}}{pct(reveal + .01)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}",
+        f".b text{{font-family:{sans}}}",
+        f".a{{animation:{cycle}s ease-out infinite;transform-box:fill-box;transform-origin:center}}",
+        "line,rect.grid{shape-rendering:crispEdges}",
+        f"@keyframes meaning{{0%,{pct(meaning_at)}{{opacity:0}}{pct(meaning_at + .35)},{pct(clear)}{{opacity:1}}{pct(clear + .4)},100%{{opacity:0}}}}",
+        f"@keyframes cursor{{0%,{pct(start - .01)}{{opacity:0;transform:translate({cx(order[0])}px,{cy(order[0])}px)}}"
+        + "".join(f"{pct(start + k * step)}{{opacity:1;transform:translate({cx(i)}px,{cy(i)}px)}}" for k, i in enumerate(order))
+        + f"{pct(done)},100%{{opacity:0}}}}",
+        f".cur{{animation:cursor {cycle}s steps(1) infinite}}",
     ]
-    # The cursor jumps to each blank just before it fills, then leaves.
-    stops = [f"0%,{pct(start - 0.01)}{{opacity:0;transform:translate({ox}px,{oy}px)}}"]
-    for k, i in enumerate(order):
-        r, c = divmod(i, 9)
-        stops.append(f"{pct(start + k * step)}{{opacity:1;transform:translate({ox + c * cell}px,{oy + r * cell}px)}}")
-    stops.append(f"{pct(done)},100%{{opacity:0}}")
-    style.append(f"@keyframes cursor{{{''.join(stops)}}}")
-    style.append(".cur{animation-name:cursor;animation-timing-function:steps(1)}")
-
-    body = [f'<text x="{ox}" y="40" font-size="13" letter-spacing=".08em" fill="{ink}">WORDOKU</text>',
-            f'<rect class="a" style="animation-name:glow" x="{ox}" y="{word_y}" width="{cell * 9}" height="{cell}" fill="{amber}" fill-opacity=".18"/>',
-            f'<rect class="a cur" x="0" y="0" width="{cell}" height="{cell}" fill="{amber}" fill-opacity=".28"/>']
-    letter = lambda i, color, weight, extra="": (
-        f'<text {extra}x="{ox + i % 9 * cell + cell / 2}" y="{oy + i // 9 * cell + cell / 2 + 6}" text-anchor="middle" '
-        f'font-size="17" font-weight="{weight}" fill="{color}">{p["word"][p["solution"][i]]}</text>')
+    body = ['<g class="b">',
+            f'<rect class="cur" x="0" y="0" width="{cell}" height="{cell}" fill="{theme["select"]}" stroke="{theme["focus"]}" stroke-width="2.4"/>']
     for i in range(81):
         if p["puzzle"][i] is not None:
-            body.append(letter(i, ink, 650))
+            body.append(letter(i, f'font-weight="600" fill="{ink}"'))
     for k, i in enumerate(order):
         t = start + k * step
-        style.append(f"@keyframes f{k}{{0%,{pct(t)}{{opacity:0}}{pct(t + .01)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}")
-        body.append(letter(i, gray, 400, f'class="a" style="animation-name:f{k}" '))
-    # The word row redrawn in amber on top once it is complete.
-    for c in range(9):
-        body.append(letter(p["word_row"] * 9 + c, amber, 650, 'class="a" style="animation-name:answer" '))
-    body.append(f'<rect x="{ox}" y="{oy}" width="{cell * 9}" height="{cell * 9}" fill="none" stroke="{ink}" stroke-width="2"/>')
+        style.append(f"@keyframes f{k}{{0%,{pct(t)}{{opacity:0}}{pct(t + .12)},{pct(clear)}{{opacity:1}}{pct(clear + .4)},100%{{opacity:0}}}}")
+        body.append(letter(i, f'class="a" style="animation-name:f{k}" fill="{ink}" fill-opacity=".78"'))
+    # Thin lines first, then box lines and the border on top.
+    grid = []
     for k in range(1, 9):
-        w, color = (1.6, ink) if k % 3 == 0 else (1, line)
-        body.append(f'<line x1="{ox + k * cell}" y1="{oy}" x2="{ox + k * cell}" y2="{oy + 9 * cell}" stroke="{color}" stroke-width="{w}"/>')
-        body.append(f'<line x1="{ox}" y1="{oy + k * cell}" x2="{ox + 9 * cell}" y2="{oy + k * cell}" stroke="{color}" stroke-width="{w}"/>')
-    body.append(f'<text class="a" style="animation-name:hint" x="{ox}" y="392" font-size="12" fill="{gray}">Every puzzle hides a nine-letter word in one row.</text>')
-    body.append(f'<text class="a" style="animation-name:answer" x="{ox}" y="392" font-size="12" fill="{gray}">Hidden word: '
-                f'<tspan fill="{amber}" font-weight="650">{p["word"]}</tspan></text>')
-    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(body), f"A Wordoku solving itself to reveal {p['word']}"))
+        if k % 3:
+            grid.append(f'<line x1="{ox + k * cell}" y1="{oy}" x2="{ox + k * cell}" y2="{oy + 9 * cell}" stroke="{line}"/>')
+            grid.append(f'<line x1="{ox}" y1="{oy + k * cell}" x2="{ox + 9 * cell}" y2="{oy + k * cell}" stroke="{line}"/>')
+    for k in (3, 6):
+        grid.append(f'<line x1="{ox + k * cell}" y1="{oy}" x2="{ox + k * cell}" y2="{oy + 9 * cell}" stroke="{ink}" stroke-width="2"/>')
+        grid.append(f'<line x1="{ox}" y1="{oy + k * cell}" x2="{ox + 9 * cell}" y2="{oy + k * cell}" stroke="{ink}" stroke-width="2"/>')
+    grid.append(f'<rect class="grid" x="{ox}" y="{oy}" width="{cell * 9}" height="{cell * 9}" fill="none" stroke="{ink}" stroke-width="2"/>')
+    body.append("".join(grid))
+    # The staircase: each word cell gets the yellow wash and lifts, one after another.
+    for n, i in enumerate(p["word_cells"]):
+        t = reveal + n * stagger
+        style.append(
+            f"@keyframes w{n}{{0%,{pct(t)}{{opacity:0;transform:none}}"
+            f"{pct(t + .12)}{{opacity:1;transform:translateY(-3px) scale(1.035)}}"
+            f"{pct(t + lift)}{{opacity:1;transform:translateY(-3px) scale(1.035)}}"
+            f"{pct(t + .44 + .2)},{pct(clear)}{{opacity:1;transform:none}}"
+            f"{pct(clear + .4)},100%{{opacity:0;transform:none}}}}")
+        body.append(f'<g class="a" style="animation-name:w{n}">'
+                    f'<rect x="{cx(i) + 1}" y="{cy(i) + 1}" width="{cell - 2}" height="{cell - 2}" fill="{theme["wash"]}"/>'
+                    + letter(i, f'font-weight="600" fill="{ink}"') + '</g>')
+    body.append(f'<g class="a" style="animation-name:meaning">'
+                f'<text x="{width / 2}" y="{oy + 9 * cell + 32}" text-anchor="middle" font-size="16" font-weight="700" '
+                f'letter-spacing=".18em" fill="{ink}">{p["word"]}</text>'
+                f'<text x="{width / 2}" y="{oy + 9 * cell + 54}" text-anchor="middle" font-size="13" fill="{gray}">{p["meaning"]}</text></g>')
+    body.append("</g>")
+    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(body),
+                                           f"A Wordoku solving itself to reveal {p['word']}: {p['meaning']}"))
 
 
 # 4. CommitGen card -------------------------------------------------------------
@@ -313,12 +339,11 @@ def build_log(theme_name: str, theme: dict, entries: list) -> None:
 
 
 def main() -> None:
-    day = dt.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else dt.date.today()
     data = json.loads((HERE / "data.json").read_text())
-    today = make_puzzle(day)
+    puzzle = make_puzzle()
     for name, theme in THEMES.items():
         build_pixel_name(name, theme)
-        build_wordoku(name, theme, today)
+        build_wordoku(name, theme, puzzle)
         build_commitgen(name, theme, data["commitgen"])
         build_log(name, theme, data["log"])
 
