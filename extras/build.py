@@ -40,7 +40,7 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(label)}">'
         f"<style>{FONT_FACE}text{{font-family:{MONO}}}{style}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}.cur,[style*=hint]{opacity:0!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
         f'</style><rect width="{width}" height="{height}" rx="8" fill="{theme["page"]}"/>{body}</svg>'
     )
 
@@ -187,42 +187,83 @@ def make_puzzle(day: dt.date) -> dict:
     return {"date": day.isoformat(), "word": word, "word_row": word_row, "puzzle": puzzle, "solution": solution}
 
 
-def board(p: dict, theme: dict, ox: int, oy: int, solved: bool) -> str:
-    cell = 34
-    out = [f'<rect x="{ox}" y="{oy}" width="{cell * 9}" height="{cell * 9}" fill="none" stroke="{theme["ink"]}" stroke-width="2"/>']
-    for i in range(81):
-        r, c = divmod(i, 9)
-        x, y = ox + c * cell, oy + r * cell
-        in_word = solved and r == p["word_row"]
-        if in_word:
-            out.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="{theme["amber"]}" fill-opacity=".16"/>')
-        given = p["puzzle"][i] is not None
-        if given or solved:
-            letter = p["word"][p["solution"][i]]
-            color = theme["amber"] if in_word else theme["ink"] if given else theme["gray"]
-            weight = 650 if given or in_word else 400
-            out.append(f'<text x="{x + cell / 2}" y="{y + cell / 2 + 6}" text-anchor="middle" font-size="17" '
-                       f'font-weight="{weight}" fill="{color}">{letter}</text>')
-    for k in range(1, 9):
-        w, color = (1.6, theme["ink"]) if k % 3 == 0 else (1, theme["line"])
-        out.append(f'<line x1="{ox + k * cell}" y1="{oy}" x2="{ox + k * cell}" y2="{oy + 9 * cell}" stroke="{color}" stroke-width="{w}"/>')
-        out.append(f'<line x1="{ox}" y1="{oy + k * cell}" x2="{ox + 9 * cell}" y2="{oy + k * cell}" stroke="{color}" stroke-width="{w}"/>')
-    return "".join(out)
+def solve_order(p: dict, rng: random.Random) -> list[int]:
+    """The order a person would fill the blanks: always a cell with the fewest
+    candidates left, ties broken by chance."""
+    grid = list(p["puzzle"])
+    order = []
+    while None in grid:
+        best, fewest = [], 10
+        for i, v in enumerate(grid):
+            if v is not None:
+                continue
+            r, c = divmod(i, 9)
+            seen = {grid[r * 9 + k] for k in range(9)} | {grid[k * 9 + c] for k in range(9)} | {
+                grid[(r // 3 * 3 + k // 3) * 9 + c // 3 * 3 + k % 3] for k in range(9)}
+            n = 9 - len(seen - {None})
+            if n < fewest:
+                best, fewest = [i], n
+            elif n == fewest:
+                best.append(i)
+        i = rng.choice(best)
+        grid[i] = p["solution"][i]
+        order.append(i)
+    return order
 
 
 def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
-    """A puzzle, and its answer as a separate image for the reveal."""
-    width, height, ox = 398, 410, 46
-    label = f'font-size="13" letter-spacing=".08em" fill="{theme["ink"]}"'
-    caption = f'font-size="12" fill="{theme["gray"]}"'
-    puzzle = (f'<text x="{ox}" y="40" {label}>WORDOKU</text>'
-              + board(p, theme, ox, 56, solved=False)
-              + f'<text x="{ox}" y="392" {caption}>Find the nine-letter word hidden in one row.</text>')
-    answer = (f'<text x="{ox}" y="40" {label}>ANSWER</text>'
-              + board(p, theme, ox, 56, solved=True)
-              + f'<text x="{ox}" y="392" {caption}>Hidden word: <tspan fill="{theme["amber"]}" font-weight="650">{p["word"]}</tspan></text>')
-    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "", puzzle, "A Wordoku puzzle"))
-    write(f"wordoku-answer-{theme_name}.svg", svg(width, height, theme, "", answer, f"Answer: {p['word']}"))
+    """The board solves itself: a cursor fills the blanks one by one, then the
+    hidden word lights up, holds, and the board clears and starts over."""
+    cell, ox, oy = 34, 46, 56
+    width, height = 398, 410
+    cycle, start, step = 13.0, 0.8, 0.12
+    order = solve_order(p, random.Random(p["date"]))
+    done = start + len(order) * step
+    reveal, clear = done + 0.4, cycle - 0.8
+    pct = lambda t: f"{100 * t / cycle:.2f}%"
+    ink, gray, amber, line = theme["ink"], theme["gray"], theme["amber"], theme["line"]
+    word_y = oy + p["word_row"] * cell
+
+    style = [
+        f".a{{animation:{cycle}s linear infinite}}",
+        f"@keyframes glow{{0%,{pct(reveal)}{{opacity:0}}{pct(reveal + .3)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}",
+        f"@keyframes hint{{0%,{pct(reveal)}{{opacity:1}}{pct(reveal + .01)},100%{{opacity:0}}}}",
+        f"@keyframes answer{{0%,{pct(reveal)}{{opacity:0}}{pct(reveal + .01)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}",
+    ]
+    # The cursor jumps to each blank just before it fills, then leaves.
+    stops = [f"0%,{pct(start - 0.01)}{{opacity:0;transform:translate({ox}px,{oy}px)}}"]
+    for k, i in enumerate(order):
+        r, c = divmod(i, 9)
+        stops.append(f"{pct(start + k * step)}{{opacity:1;transform:translate({ox + c * cell}px,{oy + r * cell}px)}}")
+    stops.append(f"{pct(done)},100%{{opacity:0}}")
+    style.append(f"@keyframes cursor{{{''.join(stops)}}}")
+    style.append(".cur{animation-name:cursor;animation-timing-function:steps(1)}")
+
+    body = [f'<text x="{ox}" y="40" font-size="13" letter-spacing=".08em" fill="{ink}">WORDOKU</text>',
+            f'<rect class="a" style="animation-name:glow" x="{ox}" y="{word_y}" width="{cell * 9}" height="{cell}" fill="{amber}" fill-opacity=".18"/>',
+            f'<rect class="a cur" x="0" y="0" width="{cell}" height="{cell}" fill="{amber}" fill-opacity=".28"/>']
+    letter = lambda i, color, weight, extra="": (
+        f'<text {extra}x="{ox + i % 9 * cell + cell / 2}" y="{oy + i // 9 * cell + cell / 2 + 6}" text-anchor="middle" '
+        f'font-size="17" font-weight="{weight}" fill="{color}">{p["word"][p["solution"][i]]}</text>')
+    for i in range(81):
+        if p["puzzle"][i] is not None:
+            body.append(letter(i, ink, 650))
+    for k, i in enumerate(order):
+        t = start + k * step
+        style.append(f"@keyframes f{k}{{0%,{pct(t)}{{opacity:0}}{pct(t + .01)},{pct(clear)}{{opacity:1}}{pct(clear + .3)},100%{{opacity:0}}}}")
+        body.append(letter(i, gray, 400, f'class="a" style="animation-name:f{k}" '))
+    # The word row redrawn in amber on top once it is complete.
+    for c in range(9):
+        body.append(letter(p["word_row"] * 9 + c, amber, 650, 'class="a" style="animation-name:answer" '))
+    body.append(f'<rect x="{ox}" y="{oy}" width="{cell * 9}" height="{cell * 9}" fill="none" stroke="{ink}" stroke-width="2"/>')
+    for k in range(1, 9):
+        w, color = (1.6, ink) if k % 3 == 0 else (1, line)
+        body.append(f'<line x1="{ox + k * cell}" y1="{oy}" x2="{ox + k * cell}" y2="{oy + 9 * cell}" stroke="{color}" stroke-width="{w}"/>')
+        body.append(f'<line x1="{ox}" y1="{oy + k * cell}" x2="{ox + 9 * cell}" y2="{oy + k * cell}" stroke="{color}" stroke-width="{w}"/>')
+    body.append(f'<text class="a" style="animation-name:hint" x="{ox}" y="392" font-size="12" fill="{gray}">Every puzzle hides a nine-letter word in one row.</text>')
+    body.append(f'<text class="a" style="animation-name:answer" x="{ox}" y="392" font-size="12" fill="{gray}">Hidden word: '
+                f'<tspan fill="{amber}" font-weight="650">{p["word"]}</tspan></text>')
+    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(body), f"A Wordoku solving itself to reveal {p['word']}"))
 
 
 # 4. CommitGen card -------------------------------------------------------------

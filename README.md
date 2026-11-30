@@ -19,19 +19,19 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>🧩 <a href="https://apps.apple.com/ca/app/wordoku/id6762939318" title="Every puzzle hides a nine-letter word. The one below too.">Wordoku</a></strong>
-      <p>Letter-sudoku iOS game with a hidden word in every puzzle, plus a <a href="https://github.com/joaquinalmora/wordoku-ai">PyTorch solver</a>.</p>
+      <strong>🧩 <a href="https://apps.apple.com/ca/app/wordoku/id6762939318" title="The hidden word is never SUDOKU. Six letters. Doesn&#39;t fit.">Wordoku</a></strong>
+      <p>Letter-sudoku iOS game with a hidden word in every puzzle, plus a <a href="https://github.com/joaquinalmora/wordoku-ai" title="Wrong about 40% of cells on its own. Still solves every puzzle.">PyTorch solver</a>.</p>
       <code>Swift</code> <code>SwiftUI</code> <code>PyTorch</code>
     </td>
     <td width="50%" valign="top">
-      <strong>🧰 <a href="https://github.com/COSC-499-W2025/capstone-project-team-7" title="Point it at a repo and it drafts the resume bullet for you.">DevFolio</a></strong>
+      <strong>🧰 <a href="https://github.com/COSC-499-W2025/capstone-project-team-7" title="Turns &#39;fixed a bug&#39; into a resume bullet.">DevFolio</a></strong>
       <p>Desktop app that analyzes local repositories and drafts portfolio and resume material.</p>
       <code>FastAPI</code> <code>Next.js</code> <code>Electron</code>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>💬 <a href="https://joaquinalmora.pages.dev/work/anka-receipt-processing" title="Send it a blurry receipt. It will ask before it guesses.">Receipt bot</a></strong>
+      <strong>💬 <a href="https://joaquinalmora.pages.dev/work/anka-receipt-processing" title="Crumpled, blurry, half under a thumb. It asks before it guesses.">Receipt bot</a></strong>
       <p>WhatsApp bot that reads receipt photos, confirms the details with the sender, and files them to Google Drive and Sheets.</p>
       <code>TypeScript</code> <code>Twilio</code> <code>OpenAI</code>
     </td>
@@ -45,12 +45,8 @@
 
 <p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="A Wordoku puzzle" src="extras/assets/wordoku-light.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
 
-<details>
-<summary>Show the answer</summary>
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-answer-dark.svg"><img alt="The puzzle, solved" src="extras/assets/wordoku-answer-light.svg" width="398"></picture></p>
-</details>
 
-Also: <a href="https://github.com/joaquinalmora/commitgen" title="It has a message ready before you finish typing git commit.">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:
+Also: <a href="https://github.com/joaquinalmora/commitgen" title="It wrote the message for the diff below. I would have written &#39;fix stuff&#39;.">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:
 
 <p align="center"><a href="https://github.com/joaquinalmora/commitgen"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/commitgen-dark.svg"><img alt="CommitGen suggesting a commit message for a staged diff" src="extras/assets/commitgen-light.svg" width="760"></picture></a></p>
 
