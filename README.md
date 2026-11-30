@@ -73,4 +73,4 @@ Also: <a href="https://github.com/joaquinalmora/commitgen" title="It has a messa
 - **[Nautobot](https://github.com/nautobot/nautobot/pull/8510):** fixed a crash when the cache timeout setting is missing.
 - **[Grafana k6](https://github.com/grafana/k6/pull/5610):** clearer browser actionability errors.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/log-dark.svg"><img alt="Recent public activity" src="extras/assets/log-light.svg" width="840"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/log-dark.svg"><img alt="Merged open-source pull requests" src="extras/assets/log-light.svg" width="840"></picture></p>
