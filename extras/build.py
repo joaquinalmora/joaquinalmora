@@ -211,17 +211,17 @@ def board(p: dict, theme: dict, ox: int, oy: int, solved: bool) -> str:
 
 
 def build_wordoku(theme_name: str, theme: dict, p: dict) -> None:
-    """Today's puzzle, and its answer as a separate image for the reveal."""
+    """A puzzle, and its answer as a separate image for the reveal."""
     width, height, ox = 398, 410, 46
     label = f'font-size="13" letter-spacing=".08em" fill="{theme["ink"]}"'
     caption = f'font-size="12" fill="{theme["gray"]}"'
-    puzzle = (f'<text x="{ox}" y="40" {label}>TODAY\'S WORDOKU · {p["date"]}</text>'
+    puzzle = (f'<text x="{ox}" y="40" {label}>WORDOKU</text>'
               + board(p, theme, ox, 56, solved=False)
               + f'<text x="{ox}" y="392" {caption}>Find the nine-letter word hidden in one row.</text>')
-    answer = (f'<text x="{ox}" y="40" {label}>ANSWER · {p["date"]}</text>'
+    answer = (f'<text x="{ox}" y="40" {label}>ANSWER</text>'
               + board(p, theme, ox, 56, solved=True)
               + f'<text x="{ox}" y="392" {caption}>Hidden word: <tspan fill="{theme["amber"]}" font-weight="650">{p["word"]}</tspan></text>')
-    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "", puzzle, f"Today's Wordoku, {p['date']}"))
+    write(f"wordoku-{theme_name}.svg", svg(width, height, theme, "", puzzle, "A Wordoku puzzle"))
     write(f"wordoku-answer-{theme_name}.svg", svg(width, height, theme, "", answer, f"Answer: {p['word']}"))
 
 

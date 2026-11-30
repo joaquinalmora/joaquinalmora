@@ -43,11 +43,11 @@
   </tr>
 </table>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="Today's Wordoku" src="extras/assets/wordoku-light.svg" width="398"></picture></p>
+<p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="A Wordoku puzzle" src="extras/assets/wordoku-light.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
 
 <details>
 <summary>Show the answer</summary>
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-answer-dark.svg"><img alt="Today's Wordoku, solved" src="extras/assets/wordoku-answer-light.svg" width="398"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-answer-dark.svg"><img alt="The puzzle, solved" src="extras/assets/wordoku-answer-light.svg" width="398"></picture></p>
 </details>
 
 Also: <a href="https://github.com/joaquinalmora/commitgen" title="It has a message ready before you finish typing git commit.">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:
