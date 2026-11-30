@@ -1,7 +1,7 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/pixel-name-dark.ba22bb63.svg"><img alt="Joaquin Almora" src="extras/assets/pixel-name-light.a6270e63.svg" width="810"></picture></p>
 
 <p align="center">
-  <a href="https://joaquinalmora.pages.dev">joaquinalmora.pages.dev</a>
+  <a href="https://joaquinalmora.pages.dev">Website</a>
   &nbsp;·&nbsp;
   <a href="mailto:joaquin.almora@gmail.com">Email</a>
   &nbsp;·&nbsp;
