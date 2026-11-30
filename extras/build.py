@@ -40,7 +40,7 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(label)}">'
         f"<style>{FONT_FACE}text{{font-family:{MONO}}}{style}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}g[class^=s]{opacity:0!important}text[class^=f]{opacity:1!important}}"
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important}g[class^=s]{opacity:0!important}path[class^=t]{opacity:1!important}}"
         f'</style><rect width="{width}" height="{height}" rx="8" fill="{theme["page"]}"/>{body}</svg>'
     )
 
@@ -50,51 +50,81 @@ def write(name: str, content: str) -> None:
     (OUT / name).write_text(content)
 
 
-# 1. Name that denoises ------------------------------------------------------
+# 1. Pixel name that denoises ---------------------------------------------------
 
-NOISE_GLYPHS = "01{}[]<>/\\=+*#%&$@?;:~^|abcdefghijklmnopqrstuvwxyz"
-
-
-def build_denoise(theme_name: str, theme: dict) -> None:
-    """Loops like the portfolio plates: noise settles into the name, holds,
-    then breaks back into noise. Each position cycles through a few random
-    glyphs while it is noisy."""
-    rng = random.Random(7)
+def build_pixel_name(theme_name: str, theme: dict) -> None:
+    """The name in the portfolio's MesloLGS bold glyphs. Every pixel starts as
+    noise and settles at its own moment, left to right with jitter (as the
+    portfolio's denoise.mjs does), holds, then breaks back into noise."""
+    font = json.loads((HERE / "glyphs.json").read_text())
+    adv, gh = font["advance"], font["height"]
     name = "Joaquin Almora"
-    size, width, height = 60, 840, 150
-    cycle, flicker, glyphs = 10.0, 0.07, 8
-    x0 = width / 2 - len(name) * size * ADVANCE / 2
-    pct = lambda t: f"{100 * t / cycle:.2f}%"
-    style = [
-        # One glyph of a position's eight shows at a time, round robin.
-        f".n{{opacity:0;animation:flick {glyphs * flicker:.2f}s steps(1) infinite}}"
-        f"@keyframes flick{{0%{{opacity:1}}{100 / glyphs:.2f}%,100%{{opacity:0}}}}"
-    ]
-    parts = []
+    on = set()
     for i, char in enumerate(name):
         if char == " ":
             continue
-        x = x0 + (i + 0.5) * size * ADVANCE
-        # Settling runs roughly left to right, with jitter, like a sampler
-        # committing tokens out of order; breaking up is quicker and looser.
-        settle = 0.3 + i * 0.07 + rng.uniform(0, 0.5)
-        unsettle = 9.0 + rng.uniform(0, 0.8)
+        bits = font["glyphs"][char]
+        for y in range(gh):
+            for x in range(adv):
+                if bits[y * adv + x] == "1":
+                    on.add((i * adv + x, y))
+    top = min(y for _, y in on); bottom = max(y for _, y in on)
+    pad_x, pad_y, px = 16, 9, 3
+    gw, gh2 = len(name) * adv + 2 * pad_x, bottom - top + 1 + 2 * pad_y
+    on = {(x + pad_x, y - top + pad_y) for x, y in on}
+
+    rng = random.Random(5)
+    cycle, flicker, frames, batches = 10.0, 0.08, 3, 18
+    pct = lambda t: f"{100 * t / cycle:.2f}%"
+    # Which batch a pixel settles in: mostly its x position, partly chance.
+    def batch(x: int) -> int:
+        return min(batches - 1, int((rng.random() * 0.6 + x / gw * 0.4) * batches))
+
+    text = [[] for _ in range(batches)]
+    noise = [[[] for _ in range(frames)] for _ in range(batches)]
+    accent = [[[] for _ in range(frames)] for _ in range(batches)]
+    for y in range(gh2):
+        for x in range(gw):
+            k = batch(x)
+            if (x, y) in on:
+                text[k].append((x, y))
+            for f in range(frames):
+                if rng.random() < 0.3:
+                    (accent if rng.random() < 0.1 else noise)[k][f].append((x, y))
+
+    def path(cells: list) -> str:
+        # Merge horizontal runs so each run is one rectangle.
+        out, cells = [], sorted(cells, key=lambda c: (c[1], c[0]))
+        i = 0
+        while i < len(cells):
+            x, y = cells[i]
+            n = 1
+            while i + n < len(cells) and cells[i + n] == (x + n, y):
+                n += 1
+            out.append(f"M{x * px} {y * px}h{n * px}v{px}h-{n * px}z")
+            i += n
+        return "".join(out)
+
+    style = [f".n{{opacity:0;animation:flick {frames * flicker:.2f}s steps(1) infinite}}"
+             f"@keyframes flick{{0%{{opacity:1}}{100 / frames:.2f}%,100%{{opacity:0}}}}"]
+    body = []
+    for k in range(batches):
+        settle = 0.25 + 1.3 * k / batches
+        unsettle = 8.4 + 1.0 * (batches - k) / batches
         style.append(
-            f"@keyframes s{i}{{0%,{pct(settle)}{{opacity:1}}{pct(settle + .01)},{pct(unsettle)}{{opacity:0}}{pct(unsettle + .01)},100%{{opacity:1}}}}"
-            f"@keyframes f{i}{{0%,{pct(settle)}{{opacity:0}}{pct(settle + .01)},{pct(unsettle)}{{opacity:1}}{pct(unsettle + .01)},100%{{opacity:0}}}}"
-            f".s{i}{{animation:s{i} {cycle}s linear infinite}}.f{i}{{opacity:0;animation:f{i} {cycle}s linear infinite}}"
+            f"@keyframes s{k}{{0%,{pct(settle)}{{opacity:1}}{pct(settle + .01)},{pct(unsettle)}{{opacity:0}}{pct(unsettle + .01)},100%{{opacity:1}}}}"
+            f"@keyframes t{k}{{0%,{pct(settle)}{{opacity:0}}{pct(settle + .01)},{pct(unsettle)}{{opacity:1}}{pct(unsettle + .01)},100%{{opacity:0}}}}"
+            f".s{k}{{animation:s{k} {cycle}s linear infinite}}.t{k}{{opacity:0;animation:t{k} {cycle}s linear infinite}}"
         )
-        noise = []
-        offset = rng.random()
-        for k in range(glyphs):
-            glyph = html.escape(rng.choice(NOISE_GLYPHS))
-            color = theme["amber"] if rng.random() < 0.15 else theme["gray"]
-            noise.append(f'<text class="n" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" '
-                         f'fill="{color}" style="animation-delay:{-k * flicker - offset:.2f}s">{glyph}</text>')
-        parts.append(f'<g class="s{i}">{"".join(noise)}</g>')
-        parts.append(f'<text class="f{i}" x="{x:.1f}" y="92" text-anchor="middle" font-size="{size}" '
-                     f'font-weight="600" fill="{theme["ink"]}">{char}</text>')
-    write(f"denoise-{theme_name}.svg", svg(width, height, theme, "".join(style), "".join(parts), name))
+        group = []
+        for f in range(frames):
+            delay = f"animation-delay:{-f * flicker:.2f}s"
+            group.append(f'<path class="n" style="{delay}" fill="{theme["gray"]}" fill-opacity=".55" d="{path(noise[k][f])}"/>')
+            group.append(f'<path class="n" style="{delay}" fill="{theme["amber"]}" d="{path(accent[k][f])}"/>')
+        body.append(f'<g class="s{k}">{"".join(group)}</g>')
+        body.append(f'<path class="t{k}" fill="{theme["ink"]}" d="{path(text[k])}"/>')
+    W, H = gw * px, gh2 * px
+    write(f"pixel-name-{theme_name}.svg", svg(W, H, theme, "".join(style), "".join(body), name))
 
 
 # 2 and 6. Daily Wordoku --------------------------------------------------------
@@ -235,20 +265,23 @@ def playable_table(p: dict, repo: str = "joaquinalmora/joaquinalmora") -> str:
 # 4. CommitGen card -------------------------------------------------------------
 
 def build_commitgen(theme_name: str, theme: dict, data: dict) -> None:
-    width, height = 760, 150
+    """A real CommitGen AI run on a staged diff, replayed line by line."""
+    width = 760
+    g, ink = theme["gray"], theme["ink"]
+    lines = [(f'<tspan fill="{g}">$</tspan> git diff --cached --stat', ink)]
+    for path, changed in data["stat"]:
+        lines.append((f' {html.escape(path):<36}<tspan fill="{g}">|</tspan> {changed:>2} <tspan fill="{theme["green"]}">++++</tspan><tspan fill="{theme["amber"]}">--</tspan>', ink))
+    lines.append((f'<tspan fill="{g}">$</tspan> commitgen suggest --ai', ink))
+    lines.append((html.escape(data["suggested"]), theme["green"]))
+    height = 34 + len(lines) * 24 + 16
     style = ".l{opacity:0;animation:in .3s ease-out forwards}@keyframes in{to{opacity:1}}"
-    lines = [
-        (f'<tspan fill="{theme["gray"]}">$</tspan> git log -1 --format=%s', theme["ink"], 0.2),
-        (html.escape(data["wrote"]), theme["ink"], 0.7),
-        (f'<tspan fill="{theme["gray"]}">$</tspan> commitgen suggest', theme["ink"], 1.4),
-        (html.escape(data["suggested"]), theme["green"], 2.1),
-    ]
-    body = [f'<text x="28" y="{34 + i * 26}" font-size="15" fill="{color}" class="l" style="animation-delay:{d}s">{t}</text>'
-            for i, (t, color, d) in enumerate(lines)]
-    body.append(f'<text x="{width - 28}" y="{height - 18}" text-anchor="end" font-size="11" fill="{theme["gray"]}">'
-                f'{data["repo"]} · {data["sha"]}</text>')
+    delays = [0.2, 0.6, 0.7, 0.8, 1.5, 2.6]
+    body = [f'<text x="28" y="{34 + i * 24}" font-size="14" fill="{color}" class="l" xml:space="preserve" '
+            f'style="animation-delay:{delays[i]}s">{t}</text>' for i, (t, color) in enumerate(lines)]
+    body.append(f'<text x="{width - 28}" y="{height - 14}" text-anchor="end" font-size="11" fill="{g}">'
+                f'staged diff from {data["source"]}</text>')
     write(f"commitgen-{theme_name}.svg", svg(width, height, theme, style, "".join(body),
-                                             f"I wrote '{data['wrote']}'. CommitGen suggested '{data['suggested']}'."))
+                                             f"CommitGen suggests: {data['suggested']}"))
 
 
 # 5. kubectl logs --------------------------------------------------------------
@@ -280,7 +313,7 @@ def main() -> None:
     data = json.loads((HERE / "data.json").read_text())
     today, yesterday = make_puzzle(day), make_puzzle(day - dt.timedelta(days=1))
     for name, theme in THEMES.items():
-        build_denoise(name, theme)
+        build_pixel_name(name, theme)
         build_wordoku(name, theme, today, yesterday)
         build_commitgen(name, theme, data["commitgen"])
         build_log(name, theme, data["log"])

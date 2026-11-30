@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/denoise-dark.svg"><img alt="Joaquin Almora" src="extras/assets/denoise-light.svg" width="840"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/pixel-name-dark.svg"><img alt="Joaquin Almora" src="extras/assets/pixel-name-light.svg" width="810"></picture></p>
 
 <p align="center">
   <a href="https://joaquinalmora.pages.dev">joaquinalmora.pages.dev</a>
@@ -63,9 +63,9 @@
 
 </details>
 
-Also: <a href="https://github.com/joaquinalmora/commitgen" title="It would have called the last commit to this README 'docs: update README'.">CommitGen</a>, a Go CLI that suggests commit messages from staged changes, and <a href="https://github.com/joaquinalmora/amazons-game" title="Plays thousands of random games in its head before every move.">Amazons Game AI</a>, a Monte Carlo Tree Search player in Java.
+Also: <a href="https://github.com/joaquinalmora/commitgen" title="It has a message ready before you finish typing git commit.">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:
 
-<p align="center"><a href="https://github.com/joaquinalmora/commitgen"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/commitgen-dark.svg"><img alt="CommitGen on my latest commit" src="extras/assets/commitgen-light.svg" width="760"></picture></a></p>
+<p align="center"><a href="https://github.com/joaquinalmora/commitgen"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/commitgen-dark.svg"><img alt="CommitGen suggesting a commit message for a staged diff" src="extras/assets/commitgen-light.svg" width="760"></picture></a></p>
 
 ## Open source
 
