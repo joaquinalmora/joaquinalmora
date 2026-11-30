@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/pixel-name-dark.svg"><img alt="Joaquin Almora" src="extras/assets/pixel-name-light.svg" width="810"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/pixel-name-dark.ba22bb63.svg"><img alt="Joaquin Almora" src="extras/assets/pixel-name-light.a6270e63.svg" width="810"></picture></p>
 
 <p align="center">
   <a href="https://joaquinalmora.pages.dev">joaquinalmora.pages.dev</a>
@@ -43,12 +43,12 @@
   </tr>
 </table>
 
-<p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.svg"><img alt="A Wordoku puzzle solving itself" src="extras/assets/wordoku-light.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
+<p align="center"><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/wordoku-dark.c43f711c.svg"><img alt="A Wordoku puzzle solving itself" src="extras/assets/wordoku-light.af0b3786.svg" width="398"></picture></a><br><a href="https://joaquinalmora.pages.dev/work/wordoku-ios/">Play a real level from the app on my site</a></p>
 
 
 Also: <a href="https://github.com/joaquinalmora/commitgen">CommitGen</a>, a Go CLI that suggests commit messages from staged changes. Here it is on one of my Kubetail fixes:
 
-<p align="center"><a href="https://github.com/joaquinalmora/commitgen"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/commitgen-dark.svg"><img alt="CommitGen suggesting a commit message for a staged diff" src="extras/assets/commitgen-light.svg" width="760"></picture></a></p>
+<p align="center"><a href="https://github.com/joaquinalmora/commitgen"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/commitgen-dark.98b83cdf.svg"><img alt="CommitGen suggesting a commit message for a staged diff" src="extras/assets/commitgen-light.ad999fcb.svg" width="760"></picture></a></p>
 
 ## Open source
 
@@ -56,4 +56,4 @@ Also: <a href="https://github.com/joaquinalmora/commitgen">CommitGen</a>, a Go C
 - **[Nautobot](https://github.com/nautobot/nautobot/pull/8510):** fixed a crash when the cache timeout setting is missing.
 - **[Grafana k6](https://github.com/grafana/k6/pull/5610):** clearer browser actionability errors.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/log-dark.svg"><img alt="Merged open-source pull requests" src="extras/assets/log-light.svg" width="840"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="extras/assets/log-dark.e1093569.svg"><img alt="Merged open-source pull requests" src="extras/assets/log-light.60d12f76.svg" width="840"></picture></p>

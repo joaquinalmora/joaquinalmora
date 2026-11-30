@@ -7,9 +7,11 @@ Run: python3 extras/build.py
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import json
 import random
+import re
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -46,8 +48,18 @@ def svg(width: int, height: int, theme: dict, style: str, body: str, label: str)
 
 
 def write(name: str, content: str) -> None:
+    """Write assets/<stem>.<hash>.svg and point the README at it. GitHub caches
+    README images by URL, so a changed image needs a new name to show up."""
+    stem = name.removesuffix(".svg")
+    digest = hashlib.sha256(content.encode()).hexdigest()[:8]
     OUT.mkdir(exist_ok=True)
-    (OUT / name).write_text(content)
+    for old in OUT.glob(f"{stem}.*.svg"):
+        old.unlink()
+    (OUT / name).unlink(missing_ok=True)
+    (OUT / f"{stem}.{digest}.svg").write_text(content)
+    readme = HERE.parent / "README.md"
+    text = readme.read_text()
+    readme.write_text(re.sub(rf"extras/assets/{re.escape(stem)}(\.[0-9a-f]{{8}})?\.svg", f"extras/assets/{stem}.{digest}.svg", text))
 
 
 # 1. Pixel name that denoises ---------------------------------------------------
